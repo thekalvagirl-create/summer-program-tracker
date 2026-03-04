@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Summer Program Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --coral: #ff6b4a;
+    --citrus: #ffd166;
+    --teal: #06d6a0;
+    --lavender: #b19cd9;
+    --text: #f0eee8;
+    --muted: rgba(240,238,232,0.45);
+    --danger: #ff4a6b;
+    --warn: #ffd166;
+    --ok: #06d6a0;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* Ambient glow */
+  .ambient {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ambient-1 { width: 600px; height: 600px; background: rgba(255,107,74,0.07); top: -200px; left: -200px; }
+  .ambient-2 { width: 500px; height: 500px; background: rgba(6,214,160,0.06); bottom: -150px; right: -100px; }
+
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    margin-bottom: 52px;
+  }
+
+  .header-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--coral);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .header-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 28px; height: 1px;
+    background: var(--coral);
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  h1 em {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    color: var(--citrus);
+    font-weight: 400;
+  }
+
+  .header-sub {
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+    max-width: 440px;
+  }
+
+  /* ── CONFIG BANNER ── */
+  #config-banner {
+    background: linear-gradient(135deg, rgba(255,107,74,0.12), rgba(255,209,102,0.08));
+    border: 1px solid rgba(255,107,74,0.25);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 36px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  #config-banner .icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+  #config-banner p { font-size: 12px; line-height: 1.7; color: rgba(240,238,232,0.75); }
+  #config-banner strong { color: var(--citrus); }
+  #config-banner a { color: var(--coral); text-decoration: underline; }
+
+  /* ── ADD FORM ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+    transition: border-color 0.2s;
+  }
+  .card:focus-within { border-color: rgba(255,107,74,0.3); }
+
+  .card-label {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-label span { color: var(--coral); }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .form-group.full { grid-column: 1/-1; }
+
+  label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input, select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus, select:focus {
+    border-color: rgba(255,107,74,0.5);
+    box-shadow: 0 0 0 3px rgba(255,107,74,0.08);
+  }
+  input::placeholder { color: rgba(240,238,232,0.2); }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.6); cursor: pointer; }
+
+  .btn-add {
+    background: var(--coral);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 26px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-add:hover { background: #ff8264; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,107,74,0.3); }
+  .btn-add:active { transform: translateY(0); }
+
+  /* ── CONFIG FORM ── */
+  .config-toggle {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 24px;
+    transition: color 0.15s;
+  }
+  .config-toggle:hover { color: var(--coral); }
+
+  #email-config { display: none; }
+  #email-config.open { display: block; }
+
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 600px) { .config-grid { grid-template-columns: 1fr; } }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    flex: 1;
+    min-width: 100px;
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .stat-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 5px; }
+  .stat-num.coral { color: var(--coral); }
+  .stat-num.citrus { color: var(--citrus); }
+  .stat-num.teal { color: var(--teal); }
+
+  /* ── PROGRAMS LIST ── */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+  }
+  .filter-tab {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-tab.active, .filter-tab:hover {
+    border-color: var(--coral);
+    color: var(--coral);
+    background: rgba(255,107,74,0.08);
+  }
+
+  #empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 2;
+  }
+  #empty-state .big { font-size: 3rem; margin-bottom: 12px; }
+
+  /* ── PROGRAM CARD ── */
+  .program-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 18px;
+    align-items: center;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .program-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+  }
+  .program-card:hover {
+    border-color: rgba(255,255,255,0.12);
+    transform: translateX(3px);
+    box-shadow: -3px 0 20px rgba(0,0,0,0.3);
+  }
+
+  .program-card.status-urgent::before { background: var(--danger); }
+  .program-card.status-soon::before { background: var(--warn); }
+  .program-card.status-ok::before { background: var(--teal); }
+  .program-card.status-future::before { background: var(--lavender); }
+  .program-card.status-past::before { background: rgba(255,255,255,0.15); }
+
+  .prog-badge {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .status-urgent .prog-badge { background: rgba(255,74,107,0.15); }
+  .status-soon .prog-badge { background: rgba(255,209,102,0.15); }
+  .status-ok .prog-badge { background: rgba(6,214,160,0.12); }
+  .status-future .prog-badge { background: rgba(177,156,217,0.12); }
+  .status-past .prog-badge { background: rgba(255,255,255,0.05); }
+
+  .prog-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .prog-name a { color: inherit; text-decoration: none; transition: color 0.15s; }
+  .prog-name a:hover { color: var(--coral); }
+  .prog-name a::after { content: ' ↗'; font-size: 0.7em; opacity: 0.5; }
+
+  .prog-dates {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .prog-date-item {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .prog-date-item .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .prog-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .countdown-pill {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .status-urgent .countdown-pill { background: rgba(255,74,107,0.15); color: var(--danger); border: 1px solid rgba(255,74,107,0.3); }
+  .status-soon .countdown-pill { background: rgba(255,209,102,0.12); color: var(--citrus); border: 1px solid rgba(255,209,102,0.3); }
+  .status-ok .countdown-pill { background: rgba(6,214,160,0.1); color: var(--teal); border: 1px solid rgba(6,214,160,0.25); }
+  .status-future .countdown-pill { background: rgba(177,156,217,0.1); color: var(--lavender); border: 1px solid rgba(177,156,217,0.2); }
+  .status-past .countdown-pill { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid rgba(255,255,255,0.08); }
+
+  .btn-delete {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.2);
+    cursor: pointer;
+    font-size: 15px;
+    padding: 4px;
+    transition: color 0.15s;
+    line-height: 1;
+  }
+  .btn-delete:hover { color: var(--danger); }
+
+  /* ── NOTIFICATION LOG ── */
+  #notif-log {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    width: 320px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .toast {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 12px;
+    line-height: 1.6;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: slideIn 0.3s ease, fadeOut 0.5s ease 4.5s forwards;
+    pointer-events: auto;
+    border-left: 3px solid var(--teal);
+  }
+  .toast.warn { border-left-color: var(--citrus); }
+  .toast.urgent { border-left-color: var(--danger); }
+  .toast strong { display: block; margin-bottom: 3px; color: var(--text); font-family: 'Syne', sans-serif; }
+  .toast span { color: var(--muted); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes fadeOut {
+    from { opacity: 1; } to { opacity: 0; }
+  }
+
+  /* ── SENT BADGE ── */
+  .notif-indicators {
+    display: flex; gap: 5px; flex-wrap: wrap;
+  }
+  .notif-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    opacity: 0.7;
+    title: '';
+  }
+
+  @media (max-width: 520px) {
+    .program-card { grid-template-columns: 1fr auto; }
+    .prog-badge { display: none; }
+    .prog-dates { flex-direction: column; gap: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+
+<div id="notif-log"></div>
+
+<div class="wrap">
+  <!-- HEADER -->
+  <header>
+    <div class="header-eyebrow">Season Tracker</div>
+    <h1>Summer<br><em>Programs</em></h1>
+    <p class="header-sub">Track application deadlines and program start dates. Get email alerts before they open and before they end.</p>
+  </header>
+
+  <!-- CONFIG BANNER -->
+  <div id="config-banner">
+    <div class="icon">⚡</div>
+    <p>
+      <strong>Email setup required.</strong> This tracker uses <a href="https://www.emailjs.com" target="_blank">EmailJS</a> (free) to send notifications.
+      Create a free account → add an Email Service → create a Template with variables <strong>{{program_name}}</strong>, <strong>{{program_url}}</strong>, <strong>{{message}}</strong> → paste your IDs below.
+      Notifications are checked each time you open this page.
+    </p>
+  </div>
+
+  <!-- EMAIL CONFIG -->
+  <div class="card" style="margin-bottom:20px">
+    <button class="config-toggle" onclick="toggleConfig()">
+      <span id="cfg-arrow">▶</span> Email &amp; Notification Settings
+    </button>
+    <div id="email-config">
+      <div class="config-grid">
+        <div class="form-group">
+          <label>EmailJS Public Key</label>
+          <input type="text" id="cfg-pubkey" placeholder="your_public_key" oninput="saveConfig()">
+        </div>
+        <div class="form-group">
+          <label>EmailJS Service ID</label>
+          <input type="text" id="cfg-service" placeholder="service_xxxxxxx" oninput="saveConfig()">
+        </div>
+        <div class="form-group">
+          <label>EmailJS Template ID</label>
+          <input type="text" id="cfg-template" placeholder="template_xxxxxxx" oninput="saveConfig()">
+        </div>
+        <div class="form-group">
+          <label>Your Email Address</label>
+          <input type="email" id="cfg-email" placeholder="you@email.com" oninput="saveConfig()">
+        </div>
+        <div class="form-group">
+          <label>Your Phone (for SMS via email-to-text)</label>
+          <input type="text" id="cfg-phone" placeholder="e.g. 5551234567@vtext.com" oninput="saveConfig()">
+        </div>
+        <div class="form-group">
+          <label>SMS EmailJS Template ID (optional)</label>
+          <input type="text" id="cfg-sms-template" placeholder="template_sms_xxx" oninput="saveConfig()">
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);line-height:1.7;">
+        📱 <strong style="color:var(--citrus)">SMS via email-to-text:</strong> Most carriers support this — e.g. Verizon: <code style="color:var(--coral)">number@vtext.com</code>, AT&amp;T: <code style="color:var(--coral)">number@txt.att.net</code>, T-Mobile: <code style="color:var(--coral)">number@tmomail.net</code>. Use a separate EmailJS template for SMS with shorter content.
+      </p>
+    </div>
+  </div>
+
+  <!-- ADD PROGRAM FORM -->
+  <div class="card">
+    <div class="card-label"><span>+</span> Add Program</div>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Program Name</label>
+        <input type="text" id="inp-name" placeholder="e.g. MIT Research Science Institute">
+      </div>
+      <div class="form-group">
+        <label>Application Opens (Start Date)</label>
+        <input type="date" id="inp-start">
+      </div>
+      <div class="form-group">
+        <label>Application Deadline (End Date)</label>
+        <input type="date" id="inp-deadline">
+      </div>
+      <div class="form-group full">
+        <label>Application URL</label>
+        <input type="url" id="inp-url" placeholder="https://...">
+      </div>
+    </div>
+    <button class="btn-add" onclick="addProgram()">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Add Program
+    </button>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <!-- PROGRAMS -->
+  <div class="section-head">
+    <div class="section-title">Programs</div>
+    <div class="filter-tabs">
+      <button class="filter-tab active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-tab" onclick="setFilter('active', this)">Active</button>
+      <button class="filter-tab" onclick="setFilter('upcoming', this)">Upcoming</button>
+      <button class="filter-tab" onclick="setFilter('past', this)">Past</button>
+    </div>
+  </div>
+
+  <div id="programs-list"></div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+let config = JSON.parse(localStorage.getItem('spt_config') || '{}');
+let programs = JSON.parse(localStorage.getItem('spt_programs') || '[]');
+let sentNotifs = JSON.parse(localStorage.getItem('spt_notifs') || '{}');
+let currentFilter = 'all';
+
+function saveConfig() {
+  config = {
+    pubkey:      document.getElementById('cfg-pubkey').value.trim(),
+    serviceId:   document.getElementById('cfg-service').value.trim(),
+    templateId:  document.getElementById('cfg-template').value.trim(),
+    email:       document.getElementById('cfg-email').value.trim(),
+    phone:       document.getElementById('cfg-phone').value.trim(),
+    smsTemplate: document.getElementById('cfg-sms-template').value.trim(),
+  };
+  localStorage.setItem('spt_config', JSON.stringify(config));
+  if (config.pubkey) emailjs.init(config.pubkey);
+}
+
+function loadConfig() {
+  if (config.pubkey)      document.getElementById('cfg-pubkey').value = config.pubkey;
+  if (config.serviceId)   document.getElementById('cfg-service').value = config.serviceId;
+  if (config.templateId)  document.getElementById('cfg-template').value = config.templateId;
+  if (config.email)       document.getElementById('cfg-email').value = config.email;
+  if (config.phone)       document.getElementById('cfg-phone').value = config.phone;
+  if (config.smsTemplate) document.getElementById('cfg-sms-template').value = config.smsTemplate;
+  if (config.pubkey) emailjs.init(config.pubkey);
+}
+
+function toggleConfig() {
+  const el = document.getElementById('email-config');
+  const arr = document.getElementById('cfg-arrow');
+  el.classList.toggle('open');
+  arr.textContent = el.classList.contains('open') ? '▼' : '▶';
+}
+
+// ── PROGRAMS ────────────────────────────────────────────
+function addProgram() {
+  const name     = document.getElementById('inp-name').value.trim();
+  const startRaw = document.getElementById('inp-start').value;
+  const deadRaw  = document.getElementById('inp-deadline').value;
+  const url      = document.getElementById('inp-url').value.trim();
+
+  if (!name || !startRaw || !deadRaw || !url) {
+    showToast('Fill in all fields first.', 'warn'); return;
+  }
+  if (deadRaw < startRaw) {
+    showToast('Deadline must be after start date.', 'urgent'); return;
+  }
+
+  const prog = {
+    id: Date.now().toString(),
+    name, url,
+    startDate:    startRaw,
+    deadlineDate: deadRaw,
+    added: new Date().toISOString()
+  };
+  programs.push(prog);
+  localStorage.setItem('spt_programs', JSON.stringify(programs));
+
+  ['inp-name','inp-start','inp-deadline','inp-url'].forEach(id => document.getElementById(id).value = '');
+  renderAll();
+  showToast(`${name} added!`, 'ok');
+}
+
+function deleteProgram(id) {
+  programs = programs.filter(p => p.id !== id);
+  localStorage.setItem('spt_programs', JSON.stringify(programs));
+  renderAll();
+}
+
+// ── DATE HELPERS ────────────────────────────────────────
+function today() {
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  return d;
+}
+function parseDate(str) {
+  // str is YYYY-MM-DD
+  const [y,m,d] = str.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function diffDays(dateStr) {
+  return Math.ceil((parseDate(dateStr) - today()) / 86400000);
+}
+function fmtDate(str) {
+  return parseDate(str).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getStatus(prog) {
+  const dStart    = diffDays(prog.startDate);
+  const dDeadline = diffDays(prog.deadlineDate);
+
+  if (dDeadline < 0) return 'past';
+  if (dStart > 0)    return 'upcoming'; // hasn't opened yet
+  if (dDeadline <= 3) return 'urgent';
+  if (dDeadline <= 7) return 'soon';
+  return 'ok';
+}
+
+function getStatusClass(prog) {
+  const s = getStatus(prog);
+  const map = { past:'status-past', upcoming:'status-future', urgent:'status-urgent', soon:'status-soon', ok:'status-ok' };
+  return map[s];
+}
+
+function getEmoji(prog) {
+  const s = getStatus(prog);
+  return { past:'✓', upcoming:'🌙', urgent:'🔥', soon:'⚡', ok:'☀️' }[s];
+}
+
+function getCountdownText(prog) {
+  const dStart    = diffDays(prog.startDate);
+  const dDeadline = diffDays(prog.deadlineDate);
+
+  if (dDeadline < 0)      return 'Closed';
+  if (dStart > 0)         return `Opens in ${dStart}d`;
+  if (dDeadline === 0)    return 'Closes TODAY';
+  if (dDeadline === 1)    return '1d left';
+  return `${dDeadline}d left`;
+}
+
+// ── RENDER ──────────────────────────────────────────────
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function filterPrograms() {
+  if (currentFilter === 'all') return programs;
+  if (currentFilter === 'active') return programs.filter(p => {
+    const s = getStatus(p); return s === 'ok' || s === 'soon' || s === 'urgent';
+  });
+  if (currentFilter === 'upcoming') return programs.filter(p => getStatus(p) === 'upcoming');
+  if (currentFilter === 'past')     return programs.filter(p => getStatus(p) === 'past');
+  return programs;
+}
+
+function renderStats() {
+  const total    = programs.length;
+  const active   = programs.filter(p => ['ok','soon','urgent'].includes(getStatus(p))).length;
+  const upcoming = programs.filter(p => getStatus(p) === 'upcoming').length;
+  const urgent   = programs.filter(p => getStatus(p) === 'urgent').length;
+
+  document.getElementById('stats-bar').innerHTML = `
+    <div class="stat"><div class="stat-num coral">${total}</div><div class="stat-label">Total</div></div>
+    <div class="stat"><div class="stat-num teal">${active}</div><div class="stat-label">Active</div></div>
+    <div class="stat"><div class="stat-num citrus">${upcoming}</div><div class="stat-label">Upcoming</div></div>
+    <div class="stat"><div class="stat-num" style="color:var(--danger)">${urgent}</div><div class="stat-label">Urgent</div></div>
+  `;
+}
+
+function renderList() {
+  const list = document.getElementById('programs-list');
+  const filtered = filterPrograms();
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div id="empty-state"><div class="big">☀️</div>No programs here yet.<br>Add one above to get started.</div>`;
+    return;
+  }
+
+  // Sort: urgent first, then by deadline
+  const order = { urgent:0, soon:1, ok:2, upcoming:3, past:4 };
+  const sorted = [...filtered].sort((a,b) => {
+    const sa = order[getStatus(a)] ?? 5, sb = order[getStatus(b)] ?? 5;
+    if (sa !== sb) return sa - sb;
+    return a.deadlineDate.localeCompare(b.deadlineDate);
+  });
+
+  list.innerHTML = sorted.map(prog => {
+    const statusClass = getStatusClass(prog);
+    const emoji       = getEmoji(prog);
+    const countdown   = getCountdownText(prog);
+    const sentKey     = sentNotifs[prog.id] || [];
+    const dots        = sentKey.map(k => `<div class="notif-dot" title="${k}"></div>`).join('');
+
+    return `
+    <div class="program-card ${statusClass}">
+      <div class="prog-badge">${emoji}</div>
+      <div>
+        <div class="prog-name">
+          <a href="${escHtml(prog.url)}" target="_blank" rel="noopener">${escHtml(prog.name)}</a>
+        </div>
+        <div class="prog-dates">
+          <div class="prog-date-item">
+            <span class="dot" style="background:var(--teal)"></span>
+            Opens ${fmtDate(prog.startDate)}
+          </div>
+          <div class="prog-date-item">
+            <span class="dot" style="background:var(--coral)"></span>
+            Deadline ${fmtDate(prog.deadlineDate)}
+          </div>
+        </div>
+        ${dots ? `<div class="notif-indicators" style="margin-top:8px">${dots}</div>` : ''}
+      </div>
+      <div class="prog-right">
+        <span class="countdown-pill">${countdown}</span>
+        <button class="btn-delete" onclick="deleteProgram('${prog.id}')" title="Remove">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderStats();
+  renderList();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── NOTIFICATIONS ───────────────────────────────────────
+// Notification windows (days before event):
+// Program OPENS: 3 days before, 1 day before
+// Program ENDS (deadline): 7 days before, 3 days before, 1 day before
+
+const OPEN_ALERTS   = [3, 1];      // days before start
+const CLOSE_ALERTS  = [7, 3, 1];   // days before deadline
+
+function notifKey(progId, type, days) {
+  return `${progId}_${type}_${days}`;
+}
+
+async function checkNotifications() {
+  if (!config.pubkey || !config.serviceId || !config.templateId || !config.email) return;
+
+  let changed = false;
+
+  for (const prog of programs) {
+    const dStart    = diffDays(prog.startDate);
+    const dDeadline = diffDays(prog.deadlineDate);
+
+    // Skip past programs
+    if (dDeadline < 0) continue;
+
+    // Check OPEN alerts
+    for (const d of OPEN_ALERTS) {
+      const key = notifKey(prog.id, 'open', d);
+      if (!sentNotifs[prog.id]) sentNotifs[prog.id] = [];
+      if (dStart === d && !sentNotifs[prog.id].includes(key)) {
+        const msg = d === 1
+          ? `🌅 Tomorrow is the opening day for ${prog.name}! The application opens on ${fmtDate(prog.startDate)}.`
+          : `☀️ ${prog.name} opens in ${d} days on ${fmtDate(prog.startDate)}. Get ready!`;
+        await sendNotif(prog, msg, `Opening in ${d} day${d>1?'s':''}: ${prog.name}`);
+        sentNotifs[prog.id].push(key);
+        changed = true;
+      }
+    }
+
+    // Check CLOSE alerts
+    for (const d of CLOSE_ALERTS) {
+      const key = notifKey(prog.id, 'close', d);
+      if (!sentNotifs[prog.id]) sentNotifs[prog.id] = [];
+      if (dDeadline === d && !sentNotifs[prog.id].includes(key)) {
+        const msg = d === 1
+          ? `🔥 LAST DAY! The deadline for ${prog.name} is TODAY (${fmtDate(prog.deadlineDate)}). Submit ASAP!`
+          : `⏰ ${prog.name} closes in ${d} days on ${fmtDate(prog.deadlineDate)}. Don't miss the deadline!`;
+        await sendNotif(prog, msg, `Deadline in ${d} day${d>1?'s':''}: ${prog.name}`);
+        sentNotifs[prog.id].push(key);
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) {
+    localStorage.setItem('spt_notifs', JSON.stringify(sentNotifs));
+    renderAll();
+  }
+}
+
+async function sendNotif(prog, message, subject) {
+  const params = {
+    to_email:     config.email,
+    program_name: prog.name,
+    program_url:  prog.url,
+    message:      message,
+    subject:      subject,
+    start_date:   fmtDate(prog.startDate),
+    deadline:     fmtDate(prog.deadlineDate),
+  };
+
+  try {
+    await emailjs.send(config.serviceId, config.templateId, params);
+    showToast(`Email sent: ${subject}`, 'ok');
+  } catch(e) {
+    console.error('EmailJS error:', e);
+    showToast(`Email failed for ${prog.name}. Check config.`, 'urgent');
+  }
+
+  // SMS (if configured)
+  if (config.phone && config.smsTemplate) {
+    try {
+      await emailjs.send(config.serviceId, config.smsTemplate, {
+        to_email: config.phone,
+        program_name: prog.name,
+        program_url: prog.url,
+        message: message,
+      });
+    } catch(e) {
+      console.error('SMS error:', e);
+    }
+  }
+}
+
+// ── TOAST ────────────────────────────────────────────────
+function showToast(msg, type = 'ok') {
+  const log = document.getElementById('notif-log');
+  const div = document.createElement('div');
+  div.className = `toast ${type === 'warn' ? 'warn' : type === 'urgent' ? 'urgent' : ''}`;
+  div.innerHTML = `<strong>${type === 'ok' ? '✓ Done' : type === 'warn' ? '⚠ Note' : '🔥 Alert'}</strong><span>${msg}</span>`;
+  log.appendChild(div);
+  setTimeout(() => div.remove(), 5500);
+}
+
+// ── INIT ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadConfig();
+  renderAll();
+  // Check notifications on load (once per day via key)
+  const todayKey = 'spt_checked_' + new Date().toISOString().slice(0,10);
+  if (!localStorage.getItem(todayKey)) {
+    localStorage.setItem(todayKey, '1');
+    checkNotifications();
+  }
+  // Also allow manual check by pressing Shift+R
+  document.addEventListener('keydown', e => {
+    if (e.shiftKey && e.key === 'R') {
+      showToast('Checking notifications…', 'ok');
+      checkNotifications();
+    }
+  });
+});
+</script>
+</body>
+</html>
